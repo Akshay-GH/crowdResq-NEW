@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import type { UserRole } from "@/lib/auth"
 
 export default function SignUp() {
   const router = useRouter()
@@ -27,6 +28,8 @@ export default function SignUp() {
     password: "",
     role: "student",
   })
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState("")
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -37,12 +40,37 @@ export default function SignUp() {
     setFormData((prev) => ({ ...prev, role: value }))
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    localStorage.setItem("user", JSON.stringify(formData))
-    router.push(`/signin`)
-    
-    // router.push(`/dashboard/${formData.role}`)
+    setError("")
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...formData,
+          role: formData.role as UserRole,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        setError(data.message || "Signup failed")
+        return
+      }
+
+      router.push("/signin")
+    } catch (submitError) {
+      console.error("Signup error:", submitError)
+      setError("An error occurred during signup")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   // const handleSubmit = async (e: React.FormEvent) => {
@@ -152,8 +180,8 @@ export default function SignUp() {
                       <Label htmlFor="student">Student</Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="teacher" id="teacher" />
-                      <Label htmlFor="teacher">Security Guard</Label>
+                      <RadioGroupItem value="security" id="security" />
+                      <Label htmlFor="security">Security Guard</Label>
                     </div>
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="ambulance" id="ambulance" />
@@ -161,11 +189,14 @@ export default function SignUp() {
                     </div>
                   </RadioGroup>
                 </div>
+                {error ? (
+                  <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                ) : null}
               </CardContent>
 
               <CardFooter className="flex flex-col space-y-4">
-                <Button type="submit" className="w-full">
-                  Sign Up
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? "Signing up..." : "Sign Up"}
                 </Button>
                 <div className="text-center text-sm">
                   Already have an account?{" "}

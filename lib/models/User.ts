@@ -1,6 +1,4 @@
 
-
-
 import { Schema, model, models, Document } from 'mongoose';
 import bcrypt from 'bcryptjs';
 export interface IUser extends Document {
@@ -26,9 +24,32 @@ const userSchema = new Schema<IUser>(
   { timestamps: true }
 );
 
+userSchema.pre("save", async function save(next) {
+  if (!this.isModified("password")) {
+    next();
+    return;
+  }
 
-userSchema.methods.comparePassword = async function(candidatePassword: string) {
-    return await bcrypt.compare(candidatePassword, this.password);
-  };
+  try {
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+    next();
+  } catch (error) {
+    next(error as Error);
+  }
+});
+
+userSchema.methods.comparePassword = async function (candidatePassword: string) {
+  if (typeof this.password !== "string") {
+    return false;
+  }
+
+  if (!this.password.startsWith("$2")) {
+    // Backward compatibility for old plain-text records.
+    return candidatePassword === this.password;
+  }
+
+  return bcrypt.compare(candidatePassword, this.password);
+};
 
 export default models.User || model<IUser>('User', userSchema);

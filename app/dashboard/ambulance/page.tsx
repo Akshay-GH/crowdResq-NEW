@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Bell, LogOut } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { clearAuthSession, getAuthUser } from "@/lib/client-auth"
 
 export default function AmbulanceDashboard() {
   const router = useRouter()
@@ -13,19 +14,12 @@ export default function AmbulanceDashboard() {
   const [user, setUser] = useState<{ name: string } | null>(null)
 
   useEffect(() => {
-    // Check if user is logged in and is an ambulance service
-    const storedUser = localStorage.getItem("user")
-
-    if (storedUser) {
-      const parsedUser = JSON.parse(storedUser)
-      if (parsedUser.role !== "ambulance") {
-        router.push("/signin")
-      } else {
-        setUser(parsedUser)
-      }
-    } else {
+    const authUser = getAuthUser()
+    if (!authUser || authUser.role !== "ambulance") {
       router.push("/signin")
+      return
     }
+    setUser(authUser)
 
     // Simulate receiving emergency alerts
     const timer = setTimeout(() => {
@@ -45,8 +39,7 @@ export default function AmbulanceDashboard() {
   }
 
   const handleLogout = () => {
-    // In a real app, you would clear the session
-    // localStorage.removeItem("user")
+    clearAuthSession()
     router.push("/signin")
   }
 

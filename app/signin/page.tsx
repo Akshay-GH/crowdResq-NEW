@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getDashboardPathForRole, saveAuthSession } from "@/lib/client-auth";
+import type { UserRole } from "@/lib/auth";
 
 export default function SignIn() {
   const router = useRouter();
@@ -23,33 +25,49 @@ export default function SignIn() {
     email: "",
     password: "",
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+    setIsSubmitting(true);
 
-    // In a real app, you would validate credentials against your backend
-    // For demo purposes, we'll check localStorage
-    const storedUser = localStorage.getItem("user");
+    try {
+      const response = await fetch("/api/auth/signin", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
 
-    if (storedUser) {
-      const user = JSON.parse(storedUser);
+      const data = await response.json();
 
-      if (
-        user.email === formData.email &&
-        user.password === formData.password
-      ) {
-        // Redirect to the appropriate dashboard based on role
-        router.push(`/dashboard/${user.role}`);
-      } else {
-        alert("Invalid credentials");
+      if (!response.ok) {
+        setError(data.message || "Signin failed");
+        return;
       }
-    } else {
-      alert("User not found. Please sign up first.");
+
+      const role = data.role as UserRole;
+      saveAuthSession(data.token, {
+        id: data.id,
+        name: data.name,
+        email: data.email,
+        role,
+      });
+
+      router.push(getDashboardPathForRole(role));
+    } catch (submitError) {
+      console.error("Signin error:", submitError);
+      setError("An error occurred during signin");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -90,11 +108,14 @@ export default function SignIn() {
                   onChange={handleChange}
                 />
               </div>
+              {error ? (
+                <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+              ) : null}
             </CardContent>
 
             <CardFooter className="flex flex-col space-y-4">
-              <Button type="submit" className="w-full">
-                Sign In
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Signing in..." : "Sign In"}
               </Button>
               <div className="text-center text-sm">
                 Don&apos;t have an account?{" "}
